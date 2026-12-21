@@ -1,45 +1,37 @@
-name: Generate Snake
+name: Update Pinned Repos
 
 on:
   schedule:
-    # Runs every 6 hours
-    - cron: "0 */6 * * *"
-  # Allows manual triggering from the Actions tab
+    - cron: "0 0 * * *"
   workflow_dispatch:
-  # Automatically run whenever changes are pushed to main
-  push:
-    branches:
-      - main
-      - master
 
-# Necessary permissions to allow the action to commit and push output
 permissions:
   contents: write
 
 jobs:
-  generate:
+  update:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-
     steps:
-      # Step 1: Check out the repository
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      # Step 2: Generate the snake animation SVG files
-      - name: Generate Snake Animation
-        uses: Platane/snk@v3
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
-          github_user_name: avsarshukla
-          outputs: |
-            dist/github-contribution-grid-snake.svg
-            dist/github-contribution-grid-snake-dark.svg?palette=github-dark
+          python-version: "3.11"
 
-      # Step 3: Deploy generated SVG files to the 'output' branch
-      - name: Push Snake SVG to output branch
-        uses: crazy-max/ghaction-github-pages@v4
-        with:
-          target_branch: output
-          build_dir: dist
+      - name: Fetch pinned repos and update README
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_USERNAME: ${{ github.repository_owner }}
+        run: python scripts/update_pinned.py
+
+      - name: Commit and push if changed
+        run: |
+          if [[ -n "$(git status --porcelain README.md)" ]]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add README.md
+            git commit -m "chore: update pinned repositories"
+            git push
+          fi
